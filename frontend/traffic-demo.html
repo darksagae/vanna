@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vanna Traffic Integration Demo</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Socket.IO -->
+    <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 400px;
+            background: white;
+            border-right: 1px solid #e0e0e0;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+
+        .header {
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            color: #7f8c8d;
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .btn:hover {
+            background: #2980b9;
+        }
+
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #95a5a6;
+        }
+
+        .btn-secondary:hover {
+            background: #7f8c8d;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+        }
+
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+
+        .btn-success {
+            background: #27ae60;
+        }
+
+        .btn-success:hover {
+            background: #229954;
+        }
+
+        .results {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+        }
+
+        .results h3 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .result-item {
+            margin-bottom: 10px;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .result-item strong {
+            color: #2c3e50;
+        }
+
+        .traffic-alert {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+            color: #856404;
+        }
+
+        .traffic-alert h3 {
+            color: #856404;
+        }
+
+        .traffic-critical {
+            background: #f8d7da;
+            border-left-color: #dc3545;
+            color: #721c24;
+        }
+
+        .traffic-critical h3 {
+            color: #721c24;
+        }
+
+        .realtime-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-online {
+            background: #27ae60;
+        }
+
+        .status-offline {
+            background: #e74c3c;
+        }
+
+        .traffic-incidents {
+            margin-top: 20px;
+        }
+
+        .incident {
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            border-left: 4px solid #e74c3c;
+        }
+
+        .incident.severity-low {
+            border-left-color: #f39c12;
+        }
+
+        .incident.severity-medium {
+            border-left-color: #e67e22;
+        }
+
+        .incident.severity-high {
+            border-left-color: #e74c3c;
+        }
+
+        .incident.severity-critical {
+            border-left-color: #8e44ad;
+        }
+
+        .incident h4 {
+            color: #2c3e50;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .incident p {
+            color: #7f8c8d;
+            font-size: 12px;
+        }
+
+        .loading {
+            text-align: center;
+            color: #7f8c8d;
+            font-style: italic;
+        }
+
+        .error {
+            background: #fdf2f2;
+            border-left-color: #e74c3c;
+            color: #c0392b;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="header">
+                <h1>🚦 Vanna Traffic Demo</h1>
+                <p>Advanced traffic integration with real-time updates</p>
+            </div>
+
+            <div class="form-group">
+                <label for="origin">From (Address or Coordinates)</label>
+                <input type="text" id="origin" placeholder="e.g., Kampala City Center or 0.3476, 32.5825">
+            </div>
+
+            <div class="form-group">
+                <label for="destination">To (Address or Coordinates)</label>
+                <input type="text" id="destination" placeholder="e.g., Entebbe Airport or 0.3156, 32.5811">
+            </div>
+
+            <div class="form-group">
+                <label for="vehicleType">Vehicle Type</label>
+                <select id="vehicleType">
+                    <option value="boda_boda">🛵 Boda-boda</option>
+                    <option value="tukutuku">🛺 Tukutuku</option>
+                    <option value="taxi">🚗 Taxi</option>
+                    <option value="bus">🚌 Bus</option>
+                </select>
+            </div>
+
+            <button class="btn" onclick="calculateSmartRoute()">Calculate Smart Route</button>
+            <button class="btn btn-secondary" onclick="getTrafficData()">Get Traffic Data</button>
+            <button class="btn btn-success" onclick="getTrafficStats()">Traffic Statistics</button>
+            <button class="btn btn-danger" onclick="reportTrafficIncident()">Report Traffic</button>
+            <button class="btn btn-secondary" onclick="clearMap()">Clear Map</button>
+
+            <div id="results"></div>
+
+            <div class="traffic-incidents">
+                <h3>🚨 Live Traffic Incidents</h3>
+                <div id="incidents"></div>
+            </div>
+        </div>
+
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <!-- Real-time Status -->
+    <div class="realtime-status">
+        <span class="status-indicator" id="connectionStatus"></span>
+        <span id="connectionText">Connecting...</span>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Custom JavaScript -->
+    <script>
+        // Initialize map centered on Kampala
+        const map = L.map('map').setView([0.3476, 32.5825], 13);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Backend API URL
+        const API_BASE = 'http://localhost:3001/api';
+
+        // WebSocket connection
+        let socket = null;
+        let currentRoute = null;
+        let routeLayer = null;
+        let trafficMarkers = [];
+
+        // Initialize WebSocket connection
+        function initializeWebSocket() {
+            socket = io('http://localhost:3001');
+            
+            socket.on('connect', () => {
+                console.log('Connected to WebSocket');
+                updateConnectionStatus(true);
+                
+                // Authenticate
+                socket.emit('authenticate', {
+                    userId: 'demo-user',
+                    userType: 'passenger',
+                    district: 'Kampala'
+                });
+            });
+
+            socket.on('disconnect', () => {
+                console.log('Disconnected from WebSocket');
+                updateConnectionStatus(false);
+            });
+
+            socket.on('authenticated', (data) => {
+                console.log('Authenticated:', data);
+                subscribeToTraffic();
+            });
+
+            socket.on('traffic_incident', (data) => {
+                console.log('New traffic incident:', data);
+                addTrafficIncident(data.incident);
+            });
+
+            socket.on('traffic_update', (data) => {
+                console.log('Traffic update:', data);
+                updateTrafficDisplay(data.trafficData);
+            });
+
+            socket.on('heartbeat', (data) => {
+                console.log('Heartbeat:', data);
+            });
+        }
+
+        // Update connection status
+        function updateConnectionStatus(connected) {
+            const status = document.getElementById('connectionStatus');
+            const text = document.getElementById('connectionText');
+            
+            if (connected) {
+                status.className = 'status-indicator status-online';
+                text.textContent = 'Connected';
+            } else {
+                status.className = 'status-indicator status-offline';
+                text.textContent = 'Disconnected';
+            }
+        }
+
+        // Subscribe to traffic updates
+        function subscribeToTraffic() {
+            if (socket) {
+                socket.emit('subscribe_traffic', { district: 'Kampala' });
+            }
+        }
+
+        // Calculate smart route with traffic integration
+        async function calculateSmartRoute() {
+            const origin = document.getElementById('origin').value.trim();
+            const destination = document.getElementById('destination').value.trim();
+            const vehicleType = document.getElementById('vehicleType').value;
+
+            if (!origin || !destination) {
+                showError('Please enter both origin and destination');
+                return;
+            }
+
+            showLoading('Calculating smart route with traffic data...');
+
+            try {
+                // Parse coordinates or geocode addresses
+                let originCoords, destCoords;
+
+                if (isCoordinates(origin)) {
+                    originCoords = parseCoordinates(origin);
+                } else {
+                    originCoords = await geocodeAddress(origin);
+                }
+
+                if (isCoordinates(destination)) {
+                    destCoords = parseCoordinates(destination);
+                } else {
+                    destCoords = await geocodeAddress(destination);
+                }
+
+                // Calculate smart route
+                const response = await fetch(`${API_BASE}/traffic/smart-route`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        origin: originCoords,
+                        destination: destCoords,
+                        vehicleType: vehicleType,
+                        avoidTraffic: true,
+                        district: 'Kampala'
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displaySmartRoute(data.data);
+                    showSmartRouteResults(data.data);
+                } else {
+                    showError(data.error);
+                }
+
+            } catch (error) {
+                console.error('Smart route calculation error:', error);
+                showError('Failed to calculate smart route: ' + error.message);
+            }
+        }
+
+        // Get traffic data
+        async function getTrafficData() {
+            showLoading('Loading traffic data...');
+
+            try {
+                const response = await fetch(`${API_BASE}/traffic/data?district=Kampala&limit=20`);
+                const data = await response.json();
+
+                if (data.success) {
+                    displayTrafficData(data.data);
+                } else {
+                    showError(data.error);
+                }
+            } catch (error) {
+                console.error('Get traffic data error:', error);
+                showError('Failed to get traffic data: ' + error.message);
+            }
+        }
+
+        // Get traffic statistics
+        async function getTrafficStats() {
+            showLoading('Loading traffic statistics...');
+
+            try {
+                const response = await fetch(`${API_BASE}/traffic/stats?district=Kampala&period=24h`);
+                const data = await response.json();
+
+                if (data.success) {
+                    showTrafficStats(data.data);
+                } else {
+                    showError(data.error);
+                }
+            } catch (error) {
+                console.error('Get traffic stats error:', error);
+                showError('Failed to get traffic statistics: ' + error.message);
+            }
+        }
+
+        // Report traffic incident
+        async function reportTrafficIncident() {
+            const incidentData = {
+                roadSegment: [
+                    { lat: 0.3476, lng: 32.5825 },
+                    { lat: 0.3477, lng: 32.5826 }
+                ],
+                roadName: 'Kampala Road',
+                congestionLevel: 0.8,
+                message: 'Heavy traffic due to construction',
+                incidentType: 'construction',
+                severity: 'high',
+                district: 'Kampala',
+                reportedBy: 'demo-user'
+            };
+
+            try {
+                const response = await fetch(`${API_BASE}/traffic/report`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(incidentData)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showSuccess('Traffic incident reported successfully!');
+                } else {
+                    showError(data.error);
+                }
+            } catch (error) {
+                console.error('Report traffic incident error:', error);
+                showError('Failed to report traffic incident: ' + error.message);
+            }
+        }
+
+        // Display smart route on map
+        function displaySmartRoute(routeData) {
+            // Clear previous route
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+            }
+
+            // Add route to map
+            if (routeData.route && routeData.route.geometry) {
+                routeLayer = L.geoJSON(routeData.route.geometry, {
+                    style: {
+                        color: '#3498db',
+                        weight: 4,
+                        opacity: 0.8
+                    }
+                }).addTo(map);
+
+                // Fit map to route
+                map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] });
+            }
+
+            // Add markers for origin and destination
+            const origin = routeData.route.summary.origin || { lat: 0.3476, lng: 32.5825 };
+            const destination = routeData.route.summary.destination || { lat: 0.3156, lng: 32.5811 };
+
+            L.marker([origin.lat, origin.lng])
+                .addTo(map)
+                .bindPopup('<b>Origin</b><br>' + (origin.address || 'Start Point'));
+
+            L.marker([destination.lat, destination.lng])
+                .addTo(map)
+                .bindPopup('<b>Destination</b><br>' + (destination.address || 'End Point'));
+
+            // Add traffic markers
+            if (routeData.traffic && routeData.traffic.alerts) {
+                routeData.traffic.alerts.forEach(alert => {
+                    const marker = L.marker([0.3476, 32.5825]) // Simplified coordinates
+                        .addTo(map)
+                        .bindPopup(`
+                            <b>${alert.type.toUpperCase()} Traffic</b><br>
+                            ${alert.message}<br>
+                            Delay: ${alert.delay} minutes<br>
+                            Severity: ${alert.severity}
+                        `);
+                    
+                    trafficMarkers.push(marker);
+                });
+            }
+        }
+
+        // Show smart route results
+        function showSmartRouteResults(data) {
+            const resultsDiv = document.getElementById('results');
+            
+            let html = '<div class="results">';
+            html += '<h3>Smart Route Information</h3>';
+            
+            if (data.route && data.route.summary) {
+                html += `<div class="result-item"><strong>Distance:</strong> ${data.route.summary.totalDistance} km</div>`;
+                html += `<div class="result-item"><strong>Duration:</strong> ${data.route.summary.totalDuration} minutes</div>`;
+                html += `<div class="result-item"><strong>Traffic Delay:</strong> ${data.route.summary.trafficDelay || 0} minutes</div>`;
+                html += `<div class="result-item"><strong>Congested Segments:</strong> ${data.route.summary.congestedSegments || 0}</div>`;
+            }
+
+            html += '</div>';
+
+            if (data.traffic && data.traffic.impact) {
+                const impact = data.traffic.impact;
+                const alertClass = impact.totalDelay > 10 ? 'traffic-critical' : 'traffic-alert';
+                
+                html += `<div class="results ${alertClass}">`;
+                html += '<h3>Traffic Impact</h3>';
+                html += `<div class="result-item"><strong>Total Delay:</strong> ${impact.totalDelay} minutes</div>`;
+                html += `<div class="result-item"><strong>Average Congestion:</strong> ${(impact.averageCongestion * 100).toFixed(1)}%</div>`;
+                html += `<div class="result-item"><strong>Traffic Alerts:</strong> ${impact.trafficAlerts.length}</div>`;
+                html += '</div>';
+            }
+
+            if (data.recommendations && data.recommendations.length > 0) {
+                html += '<div class="results">';
+                html += '<h3>Recommendations</h3>';
+                data.recommendations.forEach(rec => {
+                    html += `<div class="result-item"><strong>${rec.type.toUpperCase()}:</strong> ${rec.message}</div>`;
+                });
+                html += '</div>';
+            }
+
+            resultsDiv.innerHTML = html;
+        }
+
+        // Display traffic data
+        function displayTrafficData(data) {
+            const resultsDiv = document.getElementById('results');
+            
+            let html = '<div class="results">';
+            html += '<h3>Traffic Data</h3>';
+            html += `<div class="result-item"><strong>Total Incidents:</strong> ${data.total}</div>`;
+            html += '</div>';
+
+            if (data.incidents && data.incidents.length > 0) {
+                html += '<div class="results">';
+                html += '<h3>Recent Incidents</h3>';
+                data.incidents.forEach(incident => {
+                    html += `<div class="result-item">`;
+                    html += `<strong>${incident.road_name || 'Unknown Road'}</strong><br>`;
+                    html += `${incident.message || 'No description'}<br>`;
+                    html += `Severity: ${incident.severity} | Congestion: ${(incident.congestion_level * 100).toFixed(1)}%`;
+                    html += '</div>';
+                });
+                html += '</div>';
+            }
+
+            resultsDiv.innerHTML = html;
+        }
+
+        // Show traffic statistics
+        function showTrafficStats(stats) {
+            const resultsDiv = document.getElementById('results');
+            
+            let html = '<div class="results">';
+            html += '<h3>Traffic Statistics (24h)</h3>';
+            html += `<div class="result-item"><strong>Total Incidents:</strong> ${stats.totalIncidents}</div>`;
+            html += `<div class="result-item"><strong>Average Congestion:</strong> ${(stats.averageCongestion * 100).toFixed(1)}%</div>`;
+            html += '</div>';
+
+            if (stats.incidentTypes) {
+                html += '<div class="results">';
+                html += '<h3>Incident Types</h3>';
+                Object.entries(stats.incidentTypes).forEach(([type, count]) => {
+                    html += `<div class="result-item"><strong>${type}:</strong> ${count}</div>`;
+                });
+                html += '</div>';
+            }
+
+            resultsDiv.innerHTML = html;
+        }
+
+        // Add traffic incident to display
+        function addTrafficIncident(incident) {
+            const incidentsDiv = document.getElementById('incidents');
+            
+            const incidentElement = document.createElement('div');
+            incidentElement.className = `incident severity-${incident.severity}`;
+            incidentElement.innerHTML = `
+                <h4>${incident.road_name || 'Unknown Road'}</h4>
+                <p>${incident.message || 'No description'}</p>
+                <p>Severity: ${incident.severity} | Congestion: ${(incident.congestion_level * 100).toFixed(1)}%</p>
+            `;
+            
+            incidentsDiv.insertBefore(incidentElement, incidentsDiv.firstChild);
+            
+            // Keep only last 10 incidents
+            while (incidentsDiv.children.length > 10) {
+                incidentsDiv.removeChild(incidentsDiv.lastChild);
+            }
+        }
+
+        // Update traffic display
+        function updateTrafficDisplay(trafficData) {
+            // Clear existing traffic markers
+            trafficMarkers.forEach(marker => map.removeLayer(marker));
+            trafficMarkers = [];
+
+            // Add new traffic markers
+            trafficData.forEach(incident => {
+                const marker = L.marker([0.3476, 32.5825]) // Simplified coordinates
+                    .addTo(map)
+                    .bindPopup(`
+                        <b>Traffic Incident</b><br>
+                        ${incident.road_name || 'Unknown Road'}<br>
+                        ${incident.message || 'No description'}<br>
+                        Severity: ${incident.severity}
+                    `);
+                
+                trafficMarkers.push(marker);
+            });
+        }
+
+        // Helper functions
+        function isCoordinates(input) {
+            const coordPattern = /^-?\d+\.?\d*,\s*-?\d+\.?\d*$/;
+            return coordPattern.test(input);
+        }
+
+        function parseCoordinates(coordString) {
+            const [lat, lng] = coordString.split(',').map(coord => parseFloat(coord.trim()));
+            return { lat, lng };
+        }
+
+        async function geocodeAddress(address) {
+            const response = await fetch(`${API_BASE}/routes/geocode`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ address })
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                return data.data;
+            } else {
+                throw new Error(data.error);
+            }
+        }
+
+        function showLoading(message) {
+            document.getElementById('results').innerHTML = `
+                <div class="results loading">
+                    <h3>${message}</h3>
+                </div>
+            `;
+        }
+
+        function showError(message) {
+            document.getElementById('results').innerHTML = `
+                <div class="results error">
+                    <h3>Error</h3>
+                    <p>${message}</p>
+                </div>
+            `;
+        }
+
+        function showSuccess(message) {
+            document.getElementById('results').innerHTML = `
+                <div class="results" style="border-left-color: #27ae60; background: #d4edda; color: #155724;">
+                    <h3 style="color: #155724;">Success</h3>
+                    <p>${message}</p>
+                </div>
+            `;
+        }
+
+        function clearMap() {
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+                routeLayer = null;
+            }
+            trafficMarkers.forEach(marker => map.removeLayer(marker));
+            trafficMarkers = [];
+            map.eachLayer(layer => {
+                if (layer instanceof L.Marker) {
+                    map.removeLayer(layer);
+                }
+            });
+            document.getElementById('results').innerHTML = '';
+            map.setView([0.3476, 32.5825], 13);
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', () => {
+            initializeWebSocket();
+            document.getElementById('origin').value = 'Kampala City Center';
+            document.getElementById('destination').value = 'Entebbe Airport';
+        });
+    </script>
+</body>
+</html>
+

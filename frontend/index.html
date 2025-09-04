@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vanna Route Optimization - Test Interface</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Custom CSS -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 400px;
+            background: white;
+            border-right: 1px solid #e0e0e0;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+
+        .header {
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            color: #7f8c8d;
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background: #2980b9;
+        }
+
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #95a5a6;
+        }
+
+        .btn-secondary:hover {
+            background: #7f8c8d;
+        }
+
+        .results {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+        }
+
+        .results h3 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .result-item {
+            margin-bottom: 10px;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .result-item strong {
+            color: #2c3e50;
+        }
+
+        .fare-breakdown {
+            background: #e8f5e8;
+            border-left-color: #27ae60;
+        }
+
+        .fare-breakdown h3 {
+            color: #27ae60;
+        }
+
+        .loading {
+            text-align: center;
+            color: #7f8c8d;
+            font-style: italic;
+        }
+
+        .error {
+            background: #fdf2f2;
+            border-left-color: #e74c3c;
+            color: #c0392b;
+        }
+
+        .coordinates {
+            font-family: monospace;
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+
+        .popular-routes {
+            margin-top: 20px;
+        }
+
+        .popular-route {
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .popular-route:hover {
+            background: #e9ecef;
+        }
+
+        .popular-route h4 {
+            color: #2c3e50;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .popular-route p {
+            color: #7f8c8d;
+            font-size: 12px;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-online {
+            background: #27ae60;
+        }
+
+        .status-offline {
+            background: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="header">
+                <h1>🗺️ Vanna Route Test</h1>
+                <p>Test OSM integration for Uganda routes</p>
+            </div>
+
+            <div class="form-group">
+                <label for="origin">From (Address or Coordinates)</label>
+                <input type="text" id="origin" placeholder="e.g., Kampala City Center or 0.3476, 32.5825">
+            </div>
+
+            <div class="form-group">
+                <label for="destination">To (Address or Coordinates)</label>
+                <input type="text" id="destination" placeholder="e.g., Entebbe Airport or 0.3156, 32.5811">
+            </div>
+
+            <div class="form-group">
+                <label for="vehicleType">Vehicle Type</label>
+                <select id="vehicleType">
+                    <option value="boda_boda">🛵 Boda-boda</option>
+                    <option value="tukutuku">🛺 Tukutuku</option>
+                    <option value="taxi">🚗 Taxi</option>
+                    <option value="bus">🚌 Bus</option>
+                </select>
+            </div>
+
+            <button class="btn" onclick="calculateRoute()">Calculate Route</button>
+            <button class="btn btn-secondary" onclick="clearMap()" style="margin-top: 10px;">Clear Map</button>
+
+            <div id="results"></div>
+
+            <div class="popular-routes">
+                <h3>Popular Routes in Uganda</h3>
+                <div class="popular-route" onclick="loadPopularRoute('Kampala to Entebbe')">
+                    <h4>Kampala → Entebbe</h4>
+                    <p>42.5 km • 60 min • 95% popular</p>
+                </div>
+                <div class="popular-route" onclick="loadPopularRoute('Kampala to Jinja')">
+                    <h4>Kampala → Jinja</h4>
+                    <p>81.2 km • 90 min • 85% popular</p>
+                </div>
+                <div class="popular-route" onclick="loadPopularRoute('Kampala to Mukono')">
+                    <h4>Kampala → Mukono</h4>
+                    <p>25.8 km • 45 min • 75% popular</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Custom JavaScript -->
+    <script>
+        // Initialize map centered on Kampala
+        const map = L.map('map').setView([0.3476, 32.5825], 13);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Backend API URL
+        const API_BASE = 'http://localhost:3001/api';
+
+        // Popular routes data
+        const popularRoutes = {
+            'Kampala to Entebbe': {
+                origin: { lat: 0.3476, lng: 32.5825, address: 'Kampala City Center' },
+                destination: { lat: 0.3156, lng: 32.5811, address: 'Entebbe Airport' }
+            },
+            'Kampala to Jinja': {
+                origin: { lat: 0.3476, lng: 32.5825, address: 'Kampala City Center' },
+                destination: { lat: 0.4244, lng: 33.2042, address: 'Jinja City' }
+            },
+            'Kampala to Mukono': {
+                origin: { lat: 0.3476, lng: 32.5825, address: 'Kampala City Center' },
+                destination: { lat: 0.3533, lng: 32.7553, address: 'Mukono Town' }
+            }
+        };
+
+        let currentRoute = null;
+        let routeLayer = null;
+
+        // Load popular route
+        function loadPopularRoute(routeName) {
+            const route = popularRoutes[routeName];
+            if (route) {
+                document.getElementById('origin').value = route.origin.address;
+                document.getElementById('destination').value = route.destination.address;
+                calculateRoute();
+            }
+        }
+
+        // Calculate route
+        async function calculateRoute() {
+            const origin = document.getElementById('origin').value.trim();
+            const destination = document.getElementById('destination').value.trim();
+            const vehicleType = document.getElementById('vehicleType').value;
+
+            if (!origin || !destination) {
+                showError('Please enter both origin and destination');
+                return;
+            }
+
+            showLoading('Calculating route...');
+
+            try {
+                // Parse coordinates or geocode addresses
+                let originCoords, destCoords;
+
+                if (isCoordinates(origin)) {
+                    originCoords = parseCoordinates(origin);
+                } else {
+                    originCoords = await geocodeAddress(origin);
+                }
+
+                if (isCoordinates(destination)) {
+                    destCoords = parseCoordinates(destination);
+                } else {
+                    destCoords = await geocodeAddress(destination);
+                }
+
+                // Calculate route
+                const response = await fetch(`${API_BASE}/routes/calculate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        origin: originCoords,
+                        destination: destCoords,
+                        vehicleType: vehicleType
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displayRoute(data.data);
+                    showResults(data.data);
+                } else {
+                    showError(data.error);
+                }
+
+            } catch (error) {
+                console.error('Route calculation error:', error);
+                showError('Failed to calculate route: ' + error.message);
+            }
+        }
+
+        // Check if input is coordinates
+        function isCoordinates(input) {
+            const coordPattern = /^-?\d+\.?\d*,\s*-?\d+\.?\d*$/;
+            return coordPattern.test(input);
+        }
+
+        // Parse coordinates string
+        function parseCoordinates(coordString) {
+            const [lat, lng] = coordString.split(',').map(coord => parseFloat(coord.trim()));
+            return { lat, lng };
+        }
+
+        // Geocode address
+        async function geocodeAddress(address) {
+            const response = await fetch(`${API_BASE}/routes/geocode`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ address })
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                return data.data;
+            } else {
+                throw new Error(data.error);
+            }
+        }
+
+        // Display route on map
+        function displayRoute(routeData) {
+            // Clear previous route
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+            }
+
+            // Add route to map
+            if (routeData.route && routeData.route.geometry) {
+                routeLayer = L.geoJSON(routeData.route.geometry, {
+                    style: {
+                        color: '#3498db',
+                        weight: 4,
+                        opacity: 0.8
+                    }
+                }).addTo(map);
+
+                // Fit map to route
+                map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] });
+            }
+
+            // Add markers for origin and destination
+            const origin = routeData.route.summary.origin || { lat: 0.3476, lng: 32.5825 };
+            const destination = routeData.route.summary.destination || { lat: 0.3156, lng: 32.5811 };
+
+            L.marker([origin.lat, origin.lng])
+                .addTo(map)
+                .bindPopup('<b>Origin</b><br>' + (origin.address || 'Start Point'));
+
+            L.marker([destination.lat, destination.lng])
+                .addTo(map)
+                .bindPopup('<b>Destination</b><br>' + (destination.address || 'End Point'));
+        }
+
+        // Show results
+        function showResults(data) {
+            const resultsDiv = document.getElementById('results');
+            
+            let html = '<div class="results">';
+            html += '<h3>Route Information</h3>';
+            
+            if (data.route && data.route.summary) {
+                html += `<div class="result-item"><strong>Distance:</strong> ${data.route.summary.totalDistance} km</div>`;
+                html += `<div class="result-item"><strong>Duration:</strong> ${data.route.summary.totalDuration} minutes</div>`;
+                html += `<div class="result-item"><strong>Average Speed:</strong> ${data.route.summary.averageSpeed} km/h</div>`;
+            }
+
+            if (data.traffic) {
+                html += `<div class="result-item"><strong>Traffic Delay:</strong> ${data.traffic.delay} minutes</div>`;
+                html += `<div class="result-item"><strong>Congested Segments:</strong> ${data.traffic.congestedSegments}</div>`;
+            }
+
+            html += '</div>';
+
+            if (data.fare) {
+                html += '<div class="results fare-breakdown">';
+                html += '<h3>Fare Breakdown (UGX)</h3>';
+                html += `<div class="result-item"><strong>Base Fare:</strong> ${data.fare.baseFare.toLocaleString()}</div>`;
+                html += `<div class="result-item"><strong>Distance Fare:</strong> ${data.fare.distanceFare.toLocaleString()}</div>`;
+                html += `<div class="result-item"><strong>Time Fare:</strong> ${data.fare.timeFare.toLocaleString()}</div>`;
+                html += `<div class="result-item"><strong>Total Fare:</strong> ${data.fare.totalFare.toLocaleString()}</div>`;
+                html += '</div>';
+            }
+
+            if (data.nearbyDrivers && data.nearbyDrivers.length > 0) {
+                html += '<div class="results">';
+                html += '<h3>Available Drivers</h3>';
+                data.nearbyDrivers.forEach(driver => {
+                    html += `<div class="result-item">`;
+                    html += `<span class="status-indicator status-online"></span>`;
+                    html += `<strong>${driver.name}</strong> - ${driver.vehicleType} (${driver.rating}⭐) - ${driver.distance}m away</div>`;
+                });
+                html += '</div>';
+            }
+
+            resultsDiv.innerHTML = html;
+        }
+
+        // Show loading state
+        function showLoading(message) {
+            document.getElementById('results').innerHTML = `
+                <div class="results loading">
+                    <h3>${message}</h3>
+                </div>
+            `;
+        }
+
+        // Show error
+        function showError(message) {
+            document.getElementById('results').innerHTML = `
+                <div class="results error">
+                    <h3>Error</h3>
+                    <p>${message}</p>
+                </div>
+            `;
+        }
+
+        // Clear map
+        function clearMap() {
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+                routeLayer = null;
+            }
+            map.eachLayer(layer => {
+                if (layer instanceof L.Marker) {
+                    map.removeLayer(layer);
+                }
+            });
+            document.getElementById('results').innerHTML = '';
+            map.setView([0.3476, 32.5825], 13);
+        }
+
+        // Initialize with a sample route
+        window.addEventListener('load', () => {
+            document.getElementById('origin').value = 'Kampala City Center';
+            document.getElementById('destination').value = 'Entebbe Airport';
+        });
+    </script>
+</body>
+</html>
+

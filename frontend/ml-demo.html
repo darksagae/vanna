@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vanna ML Demo - Phase 3</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+        }
+        
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        #map {
+            flex: 1;
+            height: 100vh;
+        }
+        
+        .controls {
+            width: 400px;
+            background: white;
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+        }
+        
+        .controls h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .input-group {
+            margin-bottom: 15px;
+        }
+        
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        
+        .input-group button {
+            width: 100%;
+            padding: 12px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px 0;
+        }
+        
+        .input-group button:hover {
+            background: #5a6fd8;
+        }
+        
+        .output-group {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            border-left: 4px solid #667eea;
+        }
+        
+        .output-group p {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        
+        .ml-feature {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            text-align: center;
+        }
+        
+        .ml-feature h3 {
+            margin: 0 0 10px 0;
+            font-size: 18px;
+        }
+        
+        .ml-feature p {
+            margin: 5px 0;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .pricing-breakdown {
+            background: #e8f5e8;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            border-left: 4px solid #28a745;
+        }
+        
+        .prediction-card {
+            background: #fff3cd;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            border-left: 4px solid #ffc107;
+        }
+        
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+        
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        
+        .comparison-table th {
+            background: #667eea;
+            color: white;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        
+        .status-success { background: #28a745; }
+        .status-warning { background: #ffc107; }
+        .status-danger { background: #dc3545; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="map"></div>
+        <div class="controls">
+            <h2>🤖 Vanna ML Demo</h2>
+            <p style="text-align: center; color: #666; margin-bottom: 20px;">
+                Phase 3: ML Enhancement - Route Optimization, Predictive Routing & Dynamic Pricing
+            </p>
+            
+            <div class="ml-feature">
+                <h3>🚀 ML Route Optimization</h3>
+                <p>AI-powered route optimization using traffic data</p>
+            </div>
+            
+            <div class="input-group">
+                <input type="text" id="originInput" placeholder="Origin (e.g., Kampala)" value="Kampala">
+                <input type="text" id="destinationInput" placeholder="Destination (e.g., Entebbe)" value="Entebbe">
+                <select id="vehicleType">
+                    <option value="boda_boda">Boda Boda (Motorcycle)</option>
+                    <option value="tukutuku">Tukutuku (3-wheeler)</option>
+                    <option value="taxi">Taxi</option>
+                    <option value="bus">Bus</option>
+                </select>
+                <button onclick="optimizeRoute()">🤖 Optimize Route with ML</button>
+            </div>
+            
+            <div class="output-group">
+                <p><strong>ML Optimization:</strong> <span id="mlOptimizationOutput">Click optimize to see results</span></p>
+                <p><strong>Confidence:</strong> <span id="confidenceOutput">-</span></p>
+                <p><strong>Improvements:</strong> <span id="improvementsOutput">-</span></p>
+                <p><strong>ML Insights:</strong> <span id="mlInsightsOutput">-</span></p>
+            </div>
+            
+            <div class="ml-feature">
+                <h3>🔮 Predictive Routing</h3>
+                <p>Avoid future traffic jams with AI predictions</p>
+            </div>
+            
+            <div class="input-group">
+                <input type="datetime-local" id="departureTime" value="">
+                <button onclick="predictRoute()">🔮 Predict Future Route</button>
+            </div>
+            
+            <div class="prediction-card">
+                <p><strong>Predictions:</strong> <span id="predictionsOutput">Set departure time and predict</span></p>
+                <p><strong>Traffic Forecast:</strong> <span id="trafficForecastOutput">-</span></p>
+                <p><strong>Recommendations:</strong> <span id="recommendationsOutput">-</span></p>
+            </div>
+            
+            <div class="ml-feature">
+                <h3>💰 Dynamic Pricing</h3>
+                <p>AI-calculated fares based on real-time conditions</p>
+            </div>
+            
+            <div class="input-group">
+                <button onclick="calculateDynamicPricing()">💰 Calculate Dynamic Pricing</button>
+            </div>
+            
+            <div class="pricing-breakdown">
+                <p><strong>Total Fare:</strong> <span id="totalFareOutput">-</span></p>
+                <p><strong>Base Fare:</strong> <span id="baseFareOutput">-</span></p>
+                <p><strong>Distance Fare:</strong> <span id="distanceFareOutput">-</span></p>
+                <p><strong>Time Fare:</strong> <span id="timeFareOutput">-</span></p>
+                <p><strong>Demand Multiplier:</strong> <span id="demandMultiplierOutput">-</span></p>
+                <p><strong>Traffic Multiplier:</strong> <span id="trafficMultiplierOutput">-</span></p>
+            </div>
+            
+            <div class="ml-feature">
+                <h3>📊 ML Insights</h3>
+                <p>Get AI-powered traffic analytics</p>
+            </div>
+            
+            <div class="input-group">
+                <button onclick="getMLInsights()">📊 Get ML Insights</button>
+            </div>
+            
+            <div class="output-group">
+                <p><strong>Traffic Pattern:</strong> <span id="trafficPatternOutput">-</span></p>
+                <p><strong>Peak Hours:</strong> <span id="peakHoursOutput">-</span></p>
+                <p><strong>Incident Trends:</strong> <span id="incidentTrendsOutput">-</span></p>
+                <p><strong>Optimal Times:</strong> <span id="optimalTimesOutput">-</span></p>
+            </div>
+            
+            <div class="ml-feature">
+                <h3>🔄 Route Comparison</h3>
+                <p>Compare multiple vehicle types with ML</p>
+            </div>
+            
+            <div class="input-group">
+                <button onclick="compareRoutes()">🔄 Compare All Vehicle Types</button>
+            </div>
+            
+            <div id="comparisonResults"></div>
+            
+            <div class="output-group">
+                <p><strong>Status:</strong> <span id="statusOutput">Ready</span></p>
+                <p><strong>Last Update:</strong> <span id="lastUpdateOutput">-</span></p>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script>
+        const backendUrl = 'http://localhost:3001';
+        const map = L.map('map').setView([0.3476, 32.5825], 13); // Kampala coordinates
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        let routeLayer = null;
+        let currentRoute = null;
+
+        // Set default departure time to 1 hour from now
+        const now = new Date();
+        now.setHours(now.getHours() + 1);
+        document.getElementById('departureTime').value = now.toISOString().slice(0, 16);
+
+        async function optimizeRoute() {
+            try {
+                updateStatus('Optimizing route with ML...', 'warning');
+                
+                const origin = document.getElementById('originInput').value;
+                const destination = document.getElementById('destinationInput').value;
+                const vehicleType = document.getElementById('vehicleType').value;
+                
+                // Geocode addresses first
+                const originCoords = await geocodeAddress(origin);
+                const destCoords = await geocodeAddress(destination);
+                
+                const response = await fetch(`${backendUrl}/api/ml/optimize-route`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        origin: originCoords,
+                        destination: destCoords,
+                        vehicleType: vehicleType,
+                        preferences: { avoidTolls: false, avoidHighways: false }
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentRoute = data.data;
+                    displayRoute(data.data.route.geometry.coordinates);
+                    
+                    document.getElementById('mlOptimizationOutput').innerHTML = 
+                        `<span class="status-indicator status-success"></span>${data.data.optimization.algorithm}`;
+                    document.getElementById('confidenceOutput').innerHTML = 
+                        `${Math.round(data.data.optimization.confidence * 100)}%`;
+                    document.getElementById('improvementsOutput').innerHTML = 
+                        `Time saved: ${data.data.optimization.improvements.timeSaved.toFixed(1)}min, Distance optimized: ${data.data.optimization.improvements.distanceOptimized.toFixed(1)}km`;
+                    document.getElementById('mlInsightsOutput').innerHTML = 
+                        `Traffic: ${data.data.mlInsights.trafficPattern.severity}, Risk: ${data.data.mlInsights.riskAssessment.overall}`;
+                    
+                    updateStatus('Route optimized successfully!', 'success');
+                } else {
+                    throw new Error(data.message || 'Optimization failed');
+                }
+            } catch (error) {
+                console.error('Error optimizing route:', error);
+                updateStatus(`Error: ${error.message}`, 'danger');
+            }
+        }
+
+        async function predictRoute() {
+            try {
+                updateStatus('Predicting future route...', 'warning');
+                
+                const origin = document.getElementById('originInput').value;
+                const destination = document.getElementById('destinationInput').value;
+                const departureTime = document.getElementById('departureTime').value;
+                const vehicleType = document.getElementById('vehicleType').value;
+                
+                const originCoords = await geocodeAddress(origin);
+                const destCoords = await geocodeAddress(destination);
+                
+                const response = await fetch(`${backendUrl}/api/ml/predict-route`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        origin: originCoords,
+                        destination: destCoords,
+                        departureTime: departureTime,
+                        vehicleType: vehicleType
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('predictionsOutput').innerHTML = 
+                        `Expected duration: ${Math.round(data.data.predictions.expectedDuration / 60)}min, Confidence: ${Math.round(data.data.predictions.confidence * 100)}%`;
+                    document.getElementById('trafficForecastOutput').innerHTML = 
+                        `${data.data.predictions.trafficForecast.length} incidents predicted`;
+                    document.getElementById('recommendationsOutput').innerHTML = 
+                        data.data.recommendations.map(r => r.message).join(', ');
+                    
+                    updateStatus('Route predicted successfully!', 'success');
+                } else {
+                    throw new Error(data.message || 'Prediction failed');
+                }
+            } catch (error) {
+                console.error('Error predicting route:', error);
+                updateStatus(`Error: ${error.message}`, 'danger');
+            }
+        }
+
+        async function calculateDynamicPricing() {
+            try {
+                updateStatus('Calculating dynamic pricing...', 'warning');
+                
+                if (!currentRoute) {
+                    throw new Error('Please optimize a route first');
+                }
+                
+                const vehicleType = document.getElementById('vehicleType').value;
+                
+                const response = await fetch(`${backendUrl}/api/ml/dynamic-pricing`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        route: currentRoute.route,
+                        vehicleType: vehicleType
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    const pricing = data.data;
+                    document.getElementById('totalFareOutput').innerHTML = 
+                        `${pricing.totalFare.toLocaleString()} ${pricing.currency}`;
+                    document.getElementById('baseFareOutput').innerHTML = 
+                        `${pricing.baseFare.toLocaleString()} ${pricing.currency}`;
+                    document.getElementById('distanceFareOutput').innerHTML = 
+                        `${pricing.distanceFare.toLocaleString()} ${pricing.currency}`;
+                    document.getElementById('timeFareOutput').innerHTML = 
+                        `${pricing.timeFare.toLocaleString()} ${pricing.currency}`;
+                    document.getElementById('demandMultiplierOutput').innerHTML = 
+                        `${pricing.multipliers.demand.toFixed(2)}x`;
+                    document.getElementById('trafficMultiplierOutput').innerHTML = 
+                        `${pricing.multipliers.traffic.toFixed(2)}x`;
+                    
+                    updateStatus('Dynamic pricing calculated!', 'success');
+                } else {
+                    throw new Error(data.message || 'Pricing calculation failed');
+                }
+            } catch (error) {
+                console.error('Error calculating pricing:', error);
+                updateStatus(`Error: ${error.message}`, 'danger');
+            }
+        }
+
+        async function getMLInsights() {
+            try {
+                updateStatus('Getting ML insights...', 'warning');
+                
+                const response = await fetch(`${backendUrl}/api/ml/insights?district=Kampala&period=24h`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const insights = data.data;
+                    document.getElementById('trafficPatternOutput').innerHTML = 
+                        `${insights.trafficPattern.severity} (${insights.trafficPattern.patterns.total} incidents)`;
+                    document.getElementById('peakHoursOutput').innerHTML = 
+                        insights.predictions.peakHours.join(', ');
+                    document.getElementById('incidentTrendsOutput').innerHTML = 
+                        `Accidents: ${insights.predictions.incidentTrends.accidents}, Construction: ${insights.predictions.incidentTrends.construction}`;
+                    document.getElementById('optimalTimesOutput').innerHTML = 
+                        insights.recommendations.optimalDepartureTimes.join(', ');
+                    
+                    updateStatus('ML insights loaded!', 'success');
+                } else {
+                    throw new Error(data.message || 'Failed to get insights');
+                }
+            } catch (error) {
+                console.error('Error getting insights:', error);
+                updateStatus(`Error: ${error.message}`, 'danger');
+            }
+        }
+
+        async function compareRoutes() {
+            try {
+                updateStatus('Comparing routes with ML...', 'warning');
+                
+                const origin = document.getElementById('originInput').value;
+                const destination = document.getElementById('destinationInput').value;
+                
+                const originCoords = await geocodeAddress(origin);
+                const destCoords = await geocodeAddress(destination);
+                
+                const response = await fetch(`${backendUrl}/api/ml/route-comparison`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        origin: originCoords,
+                        destination: destCoords,
+                        vehicleTypes: ['boda_boda', 'tukutuku', 'taxi', 'bus']
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayComparisonResults(data.data);
+                    updateStatus('Route comparison completed!', 'success');
+                } else {
+                    throw new Error(data.message || 'Comparison failed');
+                }
+            } catch (error) {
+                console.error('Error comparing routes:', error);
+                updateStatus(`Error: ${error.message}`, 'danger');
+            }
+        }
+
+        function displayComparisonResults(data) {
+            const resultsDiv = document.getElementById('comparisonResults');
+            
+            let html = '<h4>🔄 Route Comparison Results</h4>';
+            html += '<table class="comparison-table">';
+            html += '<tr><th>Vehicle</th><th>Duration</th><th>Price</th><th>Score</th><th>Status</th></tr>';
+            
+            data.comparisons.forEach(comparison => {
+                if (comparison.error) {
+                    html += `<tr><td>${comparison.vehicleType}</td><td colspan="4" style="color: red;">${comparison.error}</td></tr>`;
+                } else {
+                    const duration = Math.round(comparison.route.duration / 60);
+                    const price = comparison.pricing.totalFare.toLocaleString();
+                    const score = comparison.score || 0;
+                    const status = score > 80 ? 'Excellent' : score > 60 ? 'Good' : 'Fair';
+                    
+                    html += `<tr>
+                        <td>${comparison.vehicleType}</td>
+                        <td>${duration} min</td>
+                        <td>${price} UGX</td>
+                        <td>${score}/100</td>
+                        <td>${status}</td>
+                    </tr>`;
+                }
+            });
+            
+            html += '</table>';
+            
+            if (data.bestOption && !data.bestOption.error) {
+                html += `<div class="output-group">
+                    <p><strong>🏆 Best Option:</strong> ${data.bestOption.vehicleType}</p>
+                    <p><strong>Duration:</strong> ${Math.round(data.bestOption.route.duration / 60)} minutes</p>
+                    <p><strong>Price:</strong> ${data.bestOption.pricing.totalFare.toLocaleString()} UGX</p>
+                    <p><strong>Score:</strong> ${data.bestOption.score}/100</p>
+                </div>`;
+            }
+            
+            resultsDiv.innerHTML = html;
+        }
+
+        async function geocodeAddress(address) {
+            const response = await fetch(`${backendUrl}/api/routes/geocode`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ address: address })
+            });
+            
+            const data = await response.json();
+            if (data.success) {
+                return { lat: data.data.lat, lng: data.data.lng };
+            } else {
+                throw new Error(`Geocoding failed for ${address}`);
+            }
+        }
+
+        function displayRoute(coordinates) {
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+            }
+            
+            const route = L.polyline(coordinates, {
+                color: '#667eea',
+                weight: 4,
+                opacity: 0.8
+            }).addTo(map);
+            
+            routeLayer = route;
+            map.fitBounds(route.getBounds());
+        }
+
+        function updateStatus(message, type) {
+            const statusElement = document.getElementById('statusOutput');
+            const lastUpdateElement = document.getElementById('lastUpdateOutput');
+            
+            statusElement.innerHTML = `<span class="status-indicator status-${type}"></span>${message}`;
+            lastUpdateElement.innerHTML = new Date().toLocaleTimeString();
+        }
+
+        // Initialize
+        updateStatus('Ready for ML optimization', 'success');
+    </script>
+</body>
+</html>
+
